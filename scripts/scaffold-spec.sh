@@ -18,12 +18,12 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 fi
 
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
-case "$ROOT" in
-  */copilot-worktrees|*/copilot-worktrees/*|*/arkos/arkos|*/arkos/arkos/*)
-    echo "ERROR: refusing to run in this tree" >&2
-    exit 2
-    ;;
-esac
+# shellcheck source=../.arkos/scripts/lib.sh
+. "$ROOT/.arkos/scripts/lib.sh"
+if gate_refuse_root "$ROOT"; then
+  echo "ERROR: refusing to run in this tree" >&2
+  exit 2
+fi
 cd "$ROOT"
 
 next=1

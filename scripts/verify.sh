@@ -27,12 +27,12 @@ EOF
 }
 
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
-case "$ROOT" in
-  */copilot-worktrees|*/copilot-worktrees/*|*/arkos/arkos|*/arkos/arkos/*)
-    echo "verify: fail (excluded tree)" >&2
-    exit 2
-    ;;
-esac
+# shellcheck source=../.arkos/scripts/lib.sh
+. "$ROOT/.arkos/scripts/lib.sh"
+if gate_refuse_root "$ROOT"; then
+  echo "verify: fail (excluded tree)" >&2
+  exit 2
+fi
 cd "$ROOT"
 
 DO_GATES=0

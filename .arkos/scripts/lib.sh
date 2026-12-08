@@ -5,6 +5,47 @@
 # File lists come from git diffs of explicit paths. This file does not walk
 # the untracked nested clone at ./arkos or ./copilot-worktrees.
 
+# True when PATH must not be used as a scan root.
+# GitHub Actions checks this repository out at /home/runner/work/arkos/arkos.
+# That directory is the repository, so a git toplevel is allowed even when the
+# path ends in arkos/arkos. A nested ./arkos clone (its parent is another git
+# toplevel) and ./copilot-worktrees are refused. A path that is not a git
+# toplevel and only looks like those trees is refused too.
+gate_refuse_root() {
+  local path="$1"
+  local parent self_top parent_top rel
+  [[ -n "$path" && -d "$path" ]] || return 1
+  # pwd -P matches git rev-parse, which resolves /tmp to /private/tmp on macOS.
+  path="$(CDPATH= cd -- "$path" && pwd -P)"
+  parent="$(dirname "$path")"
+  self_top="$(git -C "$path" rev-parse --show-toplevel 2>/dev/null || true)"
+  parent_top="$(git -C "$parent" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [[ -n "$self_top" && -d "$self_top" ]]; then
+    self_top="$(CDPATH= cd -- "$self_top" && pwd -P)"
+  fi
+  if [[ -n "$parent_top" && -d "$parent_top" ]]; then
+    parent_top="$(CDPATH= cd -- "$parent_top" && pwd -P)"
+  fi
+
+  if [[ -n "$parent_top" ]]; then
+    rel="${path#"$parent_top"/}"
+    case "$rel" in
+      arkos|arkos/*|copilot-worktrees|copilot-worktrees/*)
+        return 0
+        ;;
+    esac
+  fi
+
+  if [[ "$self_top" != "$path" ]]; then
+    case "$path" in
+      */copilot-worktrees|*/copilot-worktrees/*|*/arkos/arkos|*/arkos/arkos/*)
+        return 0
+        ;;
+    esac
+  fi
+  return 1
+}
+
 # True for a repo-relative path that must not be read.
 gate_is_excluded() {
   case "$1" in

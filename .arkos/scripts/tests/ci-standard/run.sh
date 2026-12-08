@@ -32,6 +32,29 @@ set -e
 rm -rf "$tmp"
 [[ "$code" -eq 2 ]] || fail "nested path exited $code, expected 2"
 
+echo "== conformance refuses a clone nested inside a repository =="
+tmp="$(mktemp -d)"
+mkdir -p "$tmp/repo/arkos"
+git -C "$tmp/repo" init -q
+git -C "$tmp/repo/arkos" init -q
+set +e
+/bin/bash .arkos/scripts/check-conformance.sh --root "$tmp/repo/arkos" >/dev/null
+code=$?
+set -e
+rm -rf "$tmp"
+[[ "$code" -eq 2 ]] || fail "nested clone exited $code, expected 2"
+
+echo "== conformance allows the GitHub Actions checkout path =="
+tmp="$(mktemp -d)"
+mkdir -p "$tmp/work/arkos/arkos"
+git -C "$tmp/work/arkos/arkos" init -q
+set +e
+/bin/bash .arkos/scripts/check-conformance.sh --root "$tmp/work/arkos/arkos" >/dev/null
+code=$?
+set -e
+rm -rf "$tmp"
+[[ "$code" -ne 2 ]] || fail "GitHub-style checkout path was refused"
+
 echo "== spec link accepts an approved spec =="
 /bin/bash .arkos/scripts/check-spec-link.sh --title "feat: example (SPEC-0015)"
 

@@ -84,12 +84,12 @@ if [[ ! -d "$ROOT" ]]; then
   exit 2
 fi
 ROOT="$(CDPATH= cd -- "$ROOT" && pwd)"
-case "$ROOT" in
-  */copilot-worktrees|*/copilot-worktrees/*|*/arkos/arkos|*/arkos/arkos/*)
-    echo "ERROR: refusing to read this path" >&2
-    exit 2
-    ;;
-esac
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+if gate_refuse_root "$ROOT"; then
+  echo "ERROR: refusing to read this path" >&2
+  exit 2
+fi
 
 if [[ -z "$MODE" ]]; then
   if [[ -n "${PR_TITLE:-}" ]]; then
