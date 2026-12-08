@@ -30,7 +30,7 @@ git clone https://github.com/<your-org>/<your-repo>.git
 cd <your-repo>
 ```
 
-Your repository now contains the full ARK OS file tree. Nothing is running yet. The CI workflow exists but uses placeholder commands that print instructions rather than running real tools.
+Your repository now contains the full ARK OS file tree. Nothing is running yet. CI calls `scripts/verify.sh` and the gate scripts under `.arkos/scripts/`. Wire your stack inside `scripts/verify.sh` before you rely on the build.
 
 ---
 
@@ -41,7 +41,7 @@ ARK OS enforces governance through CI gates that run on pull requests. None of t
 **Required settings on the `main` branch:**
 
 - Require a pull request before merging
-- Require status checks to pass before merging: `plan-gate`, `build-gate`
+- Require status checks to pass before merging: `ci-result`
 - Do not allow bypassing the above
 
 **Via the GitHub UI:**
@@ -50,7 +50,7 @@ ARK OS enforces governance through CI gates that run on pull requests. None of t
 2. Click **Add branch protection rule**.
 3. Branch name pattern: `main`.
 4. Tick: **Require a pull request before merging**.
-5. Tick: **Require status checks to pass before merging**. Search for and add `plan-gate` and `build-gate`. (These status checks appear in the list only after the workflow has run at least once.)
+5. Tick: **Require status checks to pass before merging**. Search for and add `ci-result`. (`plan-gate`, `build-gate`, and `conformance` still run. `ci-result` fails if a needed job fails. The check appears in the list only after the workflow has run at least once. Do not require it until that first run, or every merge sits on Expected.)
 6. Tick: **Do not allow bypassing the above settings**.
 7. Click **Create**.
 
@@ -59,8 +59,7 @@ ARK OS enforces governance through CI gates that run on pull requests. None of t
 ```
 gh api -X PUT "repos/:owner/:repo/branches/main/protection" \
   -F required_status_checks.strict=true \
-  -F 'required_status_checks.contexts[]=plan-gate' \
-  -F 'required_status_checks.contexts[]=build-gate' \
+  -F 'required_status_checks.contexts[]=ci-result' \
   -F required_pull_request_reviews.required_approving_review_count=0 \
   -F enforce_admins=true \
   -F restrictions=
@@ -142,38 +141,11 @@ Open `.cursor/rules/arkos.mdc`. No changes needed for basic use.
 
 Open `.github/workflows/arkos.yml`.
 
-The workflow contains placeholder steps that print `REPLACE:` messages. These placeholders mean the build gate passes immediately (so the template does not fail CI out of the box) but does not run real checks yet. Replace each placeholder before relying on the gates.
+The workflow calls repository scripts. `build-gate` runs `scripts/verify.sh`. `ship-gate` runs `scripts/verify.sh --audit --sbom`. There is no `REPLACE:` step.
 
-Search for lines containing `echo "REPLACE:` and replace them with your stack's actual commands.
+Stack-specific commands belong in `scripts/verify.sh` (or `npm run verify` for a Node repository). The flags are `--gates`, `--lint`, `--build`, `--test`, `--audit`, `--sbom`, and `--native`. See `docs/ci-standard.md`.
 
-### Build gate replacements (required)
-
-| Step | What to put here |
-|---|---|
-| Install dependencies | Your install command (e.g. `pnpm install --frozen-lockfile`) |
-| Lint | Your lint command (e.g. `pnpm lint`, `ruff check .`) |
-| Typecheck | Your typecheck command (e.g. `pnpm typecheck`, `mypy .`) |
-| Unit tests | Your unit test command (e.g. `pnpm test:unit`, `pytest tests/unit`) |
-| Integration tests | Your integration test command |
-| Accessibility tests | Your WCAG 2.2 AA test command (e.g. `pnpm test:a11y`, `pa11y-ci`) |
-| Contract tests | Your contract test command, or remove the step if not applicable |
-
-### Ship gate replacements (required before first release)
-
-| Step | What to put here |
-|---|---|
-| Generate SBOM | Your CycloneDX command - see note below |
-| SAST | A static analysis tool - see note below |
-| Dependency scan | A vulnerability scanner - see note below |
-
-**SBOM generation:** Use the CycloneDX tool for your stack:
-- Node.js: `pnpm exec cyclonedx-npm --output-file sbom.cdx.json`
-- Python: `cyclonedx-py --output sbom.cdx.json`
-- Other stacks: see https://cyclonedx.org/tool-center/
-
-**SAST:** CodeQL is the recommended option for GitHub-hosted repos. It requires two steps - an `init` step (declaring your language) and then the `analyze` step. The comment in the workflow shows the exact syntax. For multi-language or non-GitHub-Advanced-Security repos, Semgrep is a good alternative.
-
-**Dependency scan:** Trivy and OSV-Scanner both work without tokens and cover most stacks. The comments in the workflow show the exact syntax for each.
+Caller templates for other repositories are `.arkos/templates/ci/arkos.dotnet.yml` and `.arkos/templates/ci/arkos.node.yml`. Pin the reusable workflow to a commit SHA. Do not call `@main`.
 
 ### What is not in this workflow
 
@@ -228,7 +200,7 @@ git add AGENTS.md .arkos/constitution.md .arkos/arkos.yml .arkos/specs/0001-<fea
 git commit -m "feat: initialise project with ARK OS governance (SPEC-0001)"
 ```
 
-The plan gate checks that `SPEC-[0-9]+` appears in the commit message, PR title, or PR body. If it is missing, the gate fails with a clear error.
+The plan gate reads the pull request title, or on a push to main the pushed commit subject. The named spec file must exist and be Approved. A spec id only in the pull request body does not count.
 
 Also update `CHANGELOG.md` with an entry for this change. The build gate checks that `CHANGELOG.md` is modified in the PR.
 
@@ -246,27 +218,29 @@ Go to your repository's **Actions** tab. You will see the `arkos` workflow runni
 
 ### Which jobs run when
 
-| Job | Runs on PRs | Runs on push to main |
-|---|---|---|
-| `plan-gate` | Yes | Yes |
-| `build-gate` | Yes | Yes |
-| `ship-gate` | No | Yes |
-| `run-readiness` | No | Yes |
+| Job | Runs on PRs | Runs on push to main | In `ci-result` |
+|---|---|---|---|
+| `plan-gate` | Yes | Yes | Yes |
+| `build-gate` | Yes | Yes | Yes |
+| `conformance` | Yes | Yes | Yes |
+| `preview` | Yes, non-blocking | No | No |
+| `native-build` | Only if `NATIVE_CI_ENABLED` is true | Same | No |
+| `ship-gate` | No | Yes | Yes (skipped on a pull request) |
+| `run-readiness` | No | Yes | Yes (skipped on a pull request) |
+| `ci-result` | Yes | Yes | This is the aggregation check |
 
-On your first push, `plan-gate` and `build-gate` run immediately. `ship-gate` and `run-readiness` run only on pushes to `main`.
+On a pull request, `plan-gate`, `build-gate`, and `conformance` run. `ci-result` is the check to require. `ship-gate` and `run-readiness` run on pushes to `main`.
 
 ### What to expect on first push
 
-With placeholder build steps in place, `plan-gate` and `build-gate` will pass as long as your commit message references a spec. The placeholder steps print `REPLACE:` messages and exit 0.
-
-Once you replace the placeholder steps with real commands, each gate will start enforcing real checks.
+`plan-gate` passes when the pull request title names an Approved spec. `build-gate` runs `scripts/verify.sh`. `ci-result` fails if a needed job fails, and passes when the others succeeded or were skipped by design.
 
 ### If ship-gate fails
 
-The ship gate runs on pushes to `main`. Common failure reasons after you have replaced the placeholders:
+The ship gate runs on pushes to `main`. Common failure reasons:
 
-- **SBOM step fails:** the CycloneDX tool is not installed or not in `PATH`. Add an install step for it before the generate step.
-- **SAST step fails:** CodeQL requires the `init` step with a `languages:` declaration before `analyze`. See the comment in the workflow for the exact syntax.
+- **SBOM step fails:** `scripts/generate-sbom.sh` could not read the project files, or the upload found no `sbom.cdx.json`.
+- **Dependency scan fails:** `dotnet list package --vulnerable` reported a package. Record a waiver in `.arkos/vulnerable-packages.allow` only after a spec says so.
 - **CHANGELOG check fails:** `CHANGELOG.md` must include a new entry in the commit being pushed. Add or update an entry before committing.
 
 ---
@@ -303,7 +277,10 @@ Fill in `.arkos/proof-sheet.md` with your project name, owner name, and review d
 | `.arkos/threat-models/_template.md` | Threat model template - copy for trust-boundary features |
 | `.arkos/runbooks/_template.md` | Runbook template - copy for each service |
 | `.arkos/proof-sheet.md` | Procurement evidence - fill before first procurement review |
-| `.github/workflows/arkos.yml` | CI workflow - replace placeholder steps with real commands |
+| `.github/workflows/arkos.yml` | CI workflow. `ci-result` is the aggregation check |
+| `docs/ci-standard.md` | CI/CD standard |
+| `docs/reporting.md` | Five-section report format |
+| `scripts/verify.sh` | Lint, build, test, and script gates |
 | `.arkos/scripts/check-banned-patterns.sh` | Banned pattern script - replace stack-specific examples |
 | `.arkos/scripts/check-product-ai.sh` | Product AI policy scan - non-Azure providers and missing Intelligence guards |
 | `.arkos/product-ai-allowlist.yml` | Marketing-site path prefixes that are not product AI |

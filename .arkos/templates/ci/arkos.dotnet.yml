@@ -1,0 +1,66 @@
+name: arkos
+
+# Thin caller for a .NET repository.
+# Inside arkos, the relative path is valid.
+# From another repository, pin a commit and do not use @main:
+#   uses: ark360-hq/arkos/.github/workflows/reusable-plan-gate.yml@<commit-sha>
+# Copy the script files into the caller. Do not fetch them at run time.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan-gate:
+    name: plan-gate
+    uses: ./.github/workflows/reusable-plan-gate.yml
+    with:
+      pr_title: ${{ github.event.pull_request.title }}
+      commit: HEAD
+
+  build-gate:
+    name: build-gate
+    needs: plan-gate
+    uses: ./.github/workflows/reusable-build-dotnet.yml
+    with:
+      solution: Your.sln
+      dotnet-version: 8.0.x
+
+  ship-gate:
+    name: ship-gate
+    if: github.ref == 'refs/heads/main'
+    needs: build-gate
+    uses: ./.github/workflows/reusable-ship.yml
+    with:
+      stack: dotnet
+      solution: Your.sln
+
+  run-readiness:
+    name: run-readiness
+    if: github.ref == 'refs/heads/main'
+    needs: build-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: /bin/bash .arkos/scripts/print-run-readiness.sh
+
+  ci-result:
+    name: ci-result
+    if: always()
+    needs: [plan-gate, build-gate, ship-gate, run-readiness]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - env:
+          NEEDS_JSON: ${{ toJson(needs) }}
+        run: /bin/bash .arkos/scripts/check-ci-results.sh --expect 4

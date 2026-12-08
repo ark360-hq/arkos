@@ -1,0 +1,50 @@
+# Machine-readable CI/CD standard. docs/ci-standard.md is the human text.
+# The conformance check reads this file. It does not apply repository settings.
+version: 1
+required-check: ci-result
+workflow-name: arkos
+workflow-file: .github/workflows/arkos.yml
+ci-never-calls-a-model: true
+stages:
+  - id: plan-gate
+    required: true
+  - id: build-gate
+    required: true
+  - id: native-build
+    required: false
+  - id: preview
+    required: false
+  - id: ship-gate
+    required: true
+  - id: run-readiness
+    required: true
+  - id: conformance
+    required: true
+  - id: ci-result
+    required: true
+scripts:
+  - .arkos/scripts/check-spec-link.sh
+  - .arkos/scripts/check-banned-patterns.sh
+  - .arkos/scripts/check-banned-terms.sh
+  - .arkos/scripts/check-secrets.sh
+  - .arkos/scripts/check-changelog.sh
+  - .arkos/scripts/check-ci-results.sh
+  - scripts/verify.sh
+protection:
+  ruleset: main
+  required-check: ci-result
+  strict: true
+  approving-reviews: 0
+  merge-methods:
+    - squash
+  applied-by: repository-setting
+  note: Documented here. This pull request does not change rulesets or branch protection.
+reusable-workflows:
+  - .github/workflows/reusable-plan-gate.yml
+  - .github/workflows/reusable-build-dotnet.yml
+  - .github/workflows/reusable-build-node.yml
+  - .github/workflows/reusable-ship.yml
+caller-templates:
+  - .arkos/templates/ci/arkos.dotnet.yml
+  - .arkos/templates/ci/arkos.node.yml
+exceptions: []

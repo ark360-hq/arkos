@@ -1,0 +1,3 @@
+# Waivers for `dotnet list package --vulnerable`.
+# One package id and version per line, and only after a spec records the waiver.
+# No package is waived.

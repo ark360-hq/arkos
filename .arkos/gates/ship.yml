@@ -7,7 +7,7 @@ criteria:
     automated: false
   - id: CRT-019
     description: SBOM produced
-    evidence: sbom.cdx.json artefact uploaded to CI workflow run
+    evidence: scripts/verify.sh --sbom writes sbom.cdx.json and CI uploads it
     automated: true
   - id: CRT-020
     description: SAST clean

@@ -37,3 +37,11 @@ criteria:
     description: Product AI uses in-process Azure guards
     evidence: check-product-ai.sh exits 0
     automated: true
+  - id: CRT-028
+    description: No em dash or en dash in added lines
+    evidence: check-banned-terms.sh exits 0
+    automated: true
+  - id: CRT-029
+    description: No credential-shaped text in added lines
+    evidence: check-secrets.sh exits 0
+    automated: true
