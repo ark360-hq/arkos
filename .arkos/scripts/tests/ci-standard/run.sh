@@ -82,7 +82,14 @@ rm -rf "$tmp"
 [[ "$code" -eq 1 ]] || fail "draft spec exited $code, expected 1"
 
 echo "== spec link reads a commit subject without a git log pipe =="
-/bin/bash .arkos/scripts/check-spec-link.sh --commit HEAD
+# A pull request checkout's HEAD is a merge commit. Its subject has no spec id.
+rev="HEAD"
+subject="$(git log -1 --format=%s HEAD)"
+case "$subject" in
+  *SPEC-[0-9][0-9][0-9][0-9]*) ;;
+  *) rev="$(git rev-list --max-count=1 --no-merges HEAD)" ;;
+esac
+/bin/bash .arkos/scripts/check-spec-link.sh --commit "$rev"
 
 echo "== ci-result allows skipped =="
 NEEDS_JSON='{"plan-gate":{"result":"success"},"ship-gate":{"result":"skipped"}}' \

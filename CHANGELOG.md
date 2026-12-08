@@ -19,6 +19,7 @@ This project follows [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/
 - `check-spec-link.sh` reads the pull request title or the pushed commit subject, requires the named spec to exist and be Approved, and no longer pipes `git log` into `grep -q` (SPEC-0015)
 - `check-product-ai.sh` runs on bash 3.2 (no `mapfile`) and does not descend into `arkos/` or `copilot-worktrees/`. Its fixture runner avoids an empty array under `set -u` (SPEC-0015)
 - Plan-gate and conformance allow a repository checked out at `.../arkos/arkos` (the GitHub Actions workspace) and still refuse a nested `./arkos` clone (SPEC-0015)
+- CI standard tests read a non-merge commit when the pull request checkout HEAD is a merge commit (SPEC-0015)
 - `scripts/verify.sh` sets `DOTNET_ROLL_FORWARD=Major` for the net8.0 test host so a newer installed runtime can run the tests. CI still installs .NET 8 (SPEC-0015)
 - `ship-gate` runs `scripts/verify.sh --audit --sbom` instead of `REPLACE:` placeholders (SPEC-0015)
 - `QUICKSTART.md` and `README.md` name `ci-result` as the aggregation check. The `main` ruleset is unchanged (SPEC-0015)
