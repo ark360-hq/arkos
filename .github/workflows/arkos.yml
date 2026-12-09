@@ -30,6 +30,8 @@ concurrency:
 jobs:
   plan-gate:
     name: plan-gate
+    # Throwaway only. Skip plan-gate so ci-result must fail on an unexpected skip.
+    if: false
     # timeout-minutes lives on the called job. A caller job that uses a reusable workflow cannot set it.
     uses: ./.github/workflows/reusable-plan-gate.yml
     with:
