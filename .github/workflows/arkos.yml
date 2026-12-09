@@ -115,4 +115,13 @@ jobs:
       - name: Aggregate job results
         env:
           NEEDS_JSON: ${{ toJson(needs) }}
-        run: /bin/bash .arkos/scripts/check-ci-results.sh --expect 5
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          # Skips are allow-listed here, not inside the script.
+          # pull_request: ship-gate and run-readiness stay off main.
+          # push to main: none of the five needed jobs may be skipped.
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            /bin/bash .arkos/scripts/check-ci-results.sh --expect 5 --allow ship-gate,run-readiness
+          else
+            /bin/bash .arkos/scripts/check-ci-results.sh --expect 5
+          fi
