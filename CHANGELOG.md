@@ -16,6 +16,7 @@ This project follows [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- `check-ci-results.sh` accepts `skipped` only for job names passed in `--allow`. A pull request allows `ship-gate` and `run-readiness`. A push to `main` allows none of the needed jobs. `failure`, `cancelled`, and any other skip fail the check (SPEC-0016)
 - `check-spec-link.sh` reads the pull request title or the pushed commit subject, requires the named spec to exist and be Approved, and no longer pipes `git log` into `grep -q` (SPEC-0015)
 - `check-product-ai.sh` runs on bash 3.2 (no `mapfile`) and does not descend into `arkos/` or `copilot-worktrees/`. Its fixture runner avoids an empty array under `set -u` (SPEC-0015)
 - Plan-gate and conformance allow a repository checked out at `.../arkos/arkos` (the GitHub Actions workspace) and still refuse a nested `./arkos` clone (SPEC-0015)

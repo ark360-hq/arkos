@@ -91,17 +91,59 @@ case "$subject" in
 esac
 /bin/bash .arkos/scripts/check-spec-link.sh --commit "$rev"
 
-echo "== ci-result allows skipped =="
-NEEDS_JSON='{"plan-gate":{"result":"success"},"ship-gate":{"result":"skipped"}}' \
-  /bin/bash .arkos/scripts/check-ci-results.sh --expect 2
+FIVE='{"plan-gate":{"result":"success"},"build-gate":{"result":"success"},"conformance":{"result":"success"},"ship-gate":{"result":"success"},"run-readiness":{"result":"success"}}'
+PR_ALLOW="ship-gate,run-readiness"
+
+echo "== ci-result all success =="
+NEEDS_JSON="$FIVE" /bin/bash .arkos/scripts/check-ci-results.sh --expect 5
+
+echo "== ci-result allows a pull request skip =="
+NEEDS_JSON='{"plan-gate":{"result":"success"},"build-gate":{"result":"success"},"conformance":{"result":"success"},"ship-gate":{"result":"skipped"},"run-readiness":{"result":"skipped"}}' \
+  /bin/bash .arkos/scripts/check-ci-results.sh --expect 5 --allow "$PR_ALLOW"
+
+echo "== ci-result rejects an unexpected skip =="
+set +e
+out="$(NEEDS_JSON='{"plan-gate":{"result":"skipped"},"build-gate":{"result":"success"},"conformance":{"result":"success"},"ship-gate":{"result":"skipped"},"run-readiness":{"result":"skipped"}}' \
+  /bin/bash .arkos/scripts/check-ci-results.sh --expect 5 --allow "$PR_ALLOW" 2>&1)"
+code=$?
+set -e
+[[ "$code" -eq 1 ]] || fail "unexpected skip exited $code, expected 1"
+case "$out" in
+  *"plan-gate was skipped"*) ;;
+  *) fail "unexpected skip did not name plan-gate" ;;
+esac
+
+echo "== ci-result rejects cancelled =="
+set +e
+NEEDS_JSON='{"plan-gate":{"result":"cancelled"},"build-gate":{"result":"success"},"conformance":{"result":"success"},"ship-gate":{"result":"skipped"},"run-readiness":{"result":"skipped"}}' \
+  /bin/bash .arkos/scripts/check-ci-results.sh --expect 5 --allow "$PR_ALLOW" >/dev/null
+code=$?
+set -e
+[[ "$code" -eq 1 ]] || fail "cancelled result exited $code, expected 1"
 
 echo "== ci-result rejects failure =="
 set +e
-NEEDS_JSON='{"plan-gate":{"result":"failure"},"build-gate":{"result":"skipped"}}' \
-  /bin/bash .arkos/scripts/check-ci-results.sh --expect 2 >/dev/null
+NEEDS_JSON='{"plan-gate":{"result":"failure"},"build-gate":{"result":"success"},"conformance":{"result":"success"},"ship-gate":{"result":"skipped"},"run-readiness":{"result":"skipped"}}' \
+  /bin/bash .arkos/scripts/check-ci-results.sh --expect 5 --allow "$PR_ALLOW" >/dev/null
 code=$?
 set -e
 [[ "$code" -eq 1 ]] || fail "failure result exited $code, expected 1"
+
+echo "== ci-result rejects a build-gate skip after plan-gate failure =="
+set +e
+out="$(NEEDS_JSON='{"plan-gate":{"result":"failure"},"build-gate":{"result":"skipped"},"conformance":{"result":"success"},"ship-gate":{"result":"skipped"},"run-readiness":{"result":"skipped"}}' \
+  /bin/bash .arkos/scripts/check-ci-results.sh --expect 5 --allow "$PR_ALLOW" 2>&1)"
+code=$?
+set -e
+[[ "$code" -eq 1 ]] || fail "build-gate skip after failure exited $code, expected 1"
+case "$out" in
+  *"plan-gate result is failure"*) ;;
+  *) fail "build-gate skip case did not report the plan-gate failure" ;;
+esac
+case "$out" in
+  *"build-gate was skipped"*) ;;
+  *) fail "build-gate skip case did not report the unexpected skip" ;;
+esac
 
 echo "== ci-result rejects the wrong count =="
 set +e

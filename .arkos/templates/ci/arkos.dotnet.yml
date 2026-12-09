@@ -2,7 +2,8 @@ name: arkos
 
 # Thin caller for a .NET repository.
 # Inside arkos, the relative path is valid.
-# From another repository, pin a commit and do not use @main:
+# From another repository, pin the merge commit of the ci-result allow-list
+# change. Do not use @main:
 #   uses: ark360-hq/arkos/.github/workflows/reusable-plan-gate.yml@<commit-sha>
 # Copy the script files into the caller. Do not fetch them at run time.
 
@@ -63,4 +64,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - env:
           NEEDS_JSON: ${{ toJson(needs) }}
-        run: /bin/bash .arkos/scripts/check-ci-results.sh --expect 4
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            /bin/bash .arkos/scripts/check-ci-results.sh --expect 4 --allow ship-gate,run-readiness
+          else
+            /bin/bash .arkos/scripts/check-ci-results.sh --expect 4
+          fi

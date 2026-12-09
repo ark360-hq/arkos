@@ -60,7 +60,7 @@ This repository is public. Another repository in the organisation calls a workfl
 
 `build-gate` runs `scripts/verify.sh` on `modules/intelligence/Arkos.Intelligence.sln`. `ship-gate` runs `scripts/verify.sh --audit --sbom` and uploads `sbom.cdx.json`. There is no `REPLACE:` step. `preview` prints that nothing is applied. `native-build` does not run unless the repository variable is set.
 
-`ci-result` needs `plan-gate`, `build-gate`, `conformance`, `ship-gate`, and `run-readiness`. On a pull request, `ship-gate` and `run-readiness` are skipped. Skipped is acceptable. A failure is not. At least one success is required.
+`ci-result` needs `plan-gate`, `build-gate`, `conformance`, `ship-gate`, and `run-readiness`. `native-build` and `preview` stay out of that list. A job result of `success` passes. A job result of `skipped` passes only when the workflow names that job in `--allow`. On a pull request the allow-list is `ship-gate` and `run-readiness`. On a push to `main` the allow-list is empty, so none of the five needed jobs may be skipped. `failure`, `cancelled`, any other result, and a skip outside the allow-list fail the check. Caller templates in `.arkos/templates/ci/` use the same rule. After this change merges, pin callers to that merge commit. Do not pin `@main`.
 
 ## Protection
 
