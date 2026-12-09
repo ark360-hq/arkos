@@ -10,3 +10,4 @@ This project is governed by ARK OS. AGENTS.md is authoritative. You are the acti
 - Delegate to a subagent any task that requires reading more than ten files.
 - Reference the spec ID in every commit message using the format `SPEC-[0-9]+`.
 - Do not copy content from AGENTS.md into this file. This file is a pointer and Claude-specific notes only.
+- Spec scaffolding and the governance review are in `docs/workflows.md`. Run `scripts/scaffold-spec.sh` and `.arkos/scripts/check-conformance.sh`.

@@ -74,7 +74,7 @@ When the user describes a new feature, change, or idea and there is no matching 
 7. **Create a GitHub issue.** Before creating the branch, open a GitHub issue that references the spec ID and summarises the change. The issue number becomes the branch's traceable anchor ("Issue before branch" per the constitution).
 8. **Create the feature branch.** Immediately after the issue is open, run: `git checkout -b feat/SPEC-NNNN-slug`. Do not edit files on `main` or on a previously merged branch.
 9. **Then implement.** Write code, write tests mapped to each REQ-NNN in the acceptance criteria table, update `CHANGELOG.md` under `[Unreleased]`.
-10. **Commit and PR.** Commit with `SPEC-NNNN` referenced, push, open a PR. CI runs plan-gate and build-gate.
+10. **Commit and PR.** Commit with `SPEC-NNNN` referenced, push, open a PR. CI runs `plan-gate`, `build-gate`, `conformance`, and `ci-result`.
 
 If the user says "just write the code, skip the spec", respond:
 > "The constitution requires a spec before code. I can write a one-page spec in two minutes that captures what you just described, then implement immediately after you confirm. Shall I?"
@@ -91,7 +91,8 @@ Then write it. Do not skip.
 
 Before producing a commit message or PR description, confirm:
 
-- The commit message follows Conventional Commits and includes `SPEC-[0-9]+`.
+- The commit message follows Conventional Commits and includes `SPEC-NNNN`.
+- The pull request uses the five sections in `docs/reporting.md`.
 - `CHANGELOG.md` has been updated in this branch.
 - No banned patterns appear in the changed files.
 - Tests covering each new REQ have been added.
@@ -111,12 +112,21 @@ If any of these is missing, fix it before pushing. Do not push and hope CI passe
 
 Replace every line above with your actual stack before your first commit.
 
+## Standard targets
+
+- `make gates` runs the script gates only (no toolchain).
+- `make verify` runs gates, lint, build, test, and audit. CI `build-gate` runs the same `scripts/verify.sh`.
+- `make conformance` runs `.arkos/scripts/check-conformance.sh`.
+- `bash scripts/verify.sh --sbom` writes the CycloneDX SBOM. `bash scripts/verify.sh --native` is the local native hook.
+
+Commit messages must carry `SPEC-NNNN`. Report work with the five sections in `docs/reporting.md`. The CI standard is `docs/ci-standard.md`.
+
 ## Commands
 
 - `<install-command>` - install dependencies
 - `<dev-command>` - start local dev server
-- `<verify-command>` - run lint, typecheck, unit tests, integration tests, and accessibility checks
-- `<sbom-command>` - generate CycloneDX SBOM
+- `make verify` - lint, build, tests, and script gates
+- `bash scripts/verify.sh --sbom` - generate a CycloneDX SBOM
 - `<a11y-command>` - run accessibility checks (WCAG 2.2 AA) in isolation
 
 Replace each `<placeholder>` with your actual command before your first commit.

@@ -5,6 +5,9 @@
 # The version of the ARK OS framework this repository was initialised with.
 arkos-version: "0.2.2"
 
+# Machine-readable CI standard. See .arkos/ci-standard.yml and docs/ci-standard.md.
+ci-standard-version: "1"
+
 # Short identifier for this project. Used in proof sheet generation.
 project: "arkos"
 

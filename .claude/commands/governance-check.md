@@ -4,6 +4,13 @@ description: Review ARK OS governance readiness for the current change
 
 Run a governance readiness review for this repository. Do not edit files unless the user asks you to fix gaps.
 
+Run the repository scripts first. The review is not complete without them.
+
+```
+bash .arkos/scripts/check-conformance.sh
+bash scripts/verify.sh --gates
+```
+
 1. Read `AGENTS.md` in full, especially the STOP block and **Pre-flight checks** table.
 2. Report pass/fail for each row that applies to the user's stated or inferred change:
    - Feature branch (not `main`)

@@ -35,12 +35,13 @@ require_contains() {
 run_scan() {
   local tree="$1"
   local allow="${2:-}"
-  local env_allow=()
-  if [[ -n "$allow" ]]; then
-    env_allow=(ALLOWLIST_FILE="$allow")
-  fi
   set +e
-  env SCAN_ROOT="$tree" "${env_allow[@]}" bash "$SCRIPT" >"$SCANNER_TMP" 2>&1
+  # bash 3.2 with set -u errors on an empty array expansion.
+  if [[ -n "$allow" ]]; then
+    env SCAN_ROOT="$tree" ALLOWLIST_FILE="$allow" bash "$SCRIPT" >"$SCANNER_TMP" 2>&1
+  else
+    env SCAN_ROOT="$tree" bash "$SCRIPT" >"$SCANNER_TMP" 2>&1
+  fi
   local rc=$?
   set -e
   return "$rc"

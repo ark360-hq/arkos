@@ -25,3 +25,29 @@ Spec: <!-- e.g. SPEC-0001 -->
 ## Notes for reviewers
 
 <!-- Anything the reviewer should know: edge cases, known limitations, follow-up work. -->
+
+## Reporting
+
+Follow `docs/reporting.md`. Keep the five sections in this order.
+
+### Implemented
+
+<!-- Link and a one-line summary for each change. -->
+
+### CI/CD
+
+<!-- For each repository: pass or fail, the run link, and a one-line cause if it failed. -->
+
+### Blocked or failing
+
+<!-- Anything stuck, red, or waiting, with the cause. -->
+
+### Recommended next steps
+
+<!-- Numbered. Mark the one decision needed from the owner. -->
+
+1.
+
+### Next
+
+<!-- What happens once the owner says yes. -->

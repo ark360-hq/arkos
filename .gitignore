@@ -6,3 +6,8 @@
 
 # Private Claude project notes
 CLAUDE.local.md
+
+# .NET build output and the generated SBOM. Do not commit these.
+[Bb]in/
+[Oo]bj/
+sbom.cdx.json

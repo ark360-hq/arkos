@@ -2,8 +2,12 @@ gate: plan
 question: "Is the design coherent and contracted?"
 criteria:
   - id: CRT-004
-    description: Spec is referenced in the PR
-    evidence: PR title, body, or a commit message contains a SPEC-[0-9]+ reference
+    description: Spec is referenced in the PR title or the pushed commit subject
+    evidence: check-spec-link.sh exits 0
+    automated: true
+  - id: CRT-027
+    description: Referenced spec file exists and is Approved
+    evidence: check-spec-link.sh exits 0 and the spec status is Approved
     automated: true
   - id: CRT-005
     description: Spec status is Approved

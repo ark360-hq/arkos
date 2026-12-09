@@ -80,15 +80,19 @@ These gates are the core of ARK OS. Each gate has a named question, machine-read
 
 ### What the CI workflow automates
 
-The workflow runs four jobs. Two run on every PR and push; two run on pushes to main only.
+The workflow runs the standard jobs. `ci-result` is the aggregation check: it fails if a needed job fails.
 
 **Every PR and push to main:**
-- `plan-gate` - checks that the PR title, body, or latest commit references a spec (`SPEC-[0-9]+`)
-- `build-gate` - runs install, lint, typecheck, unit tests, integration tests, accessibility tests, contract tests, the banned-pattern check, the Intelligence module check, and the product AI policy check
+- `plan-gate` - the pull request title, or the pushed commit subject, names an Approved spec (`SPEC-[0-9]+`)
+- `build-gate` - runs `scripts/verify.sh` (lint, build, tests, banned patterns and terms, secrets, changelog, the Intelligence module, and the product AI policy check)
+- `conformance` - pointers, standard scripts, standard stages, and `docs/reporting.md`
+- `ci-result` - fails unless every needed job succeeded or was skipped by design
 
 **Pushes to main only:**
-- `ship-gate` - generates a CycloneDX SBOM, verifies `CHANGELOG.md` was updated, runs SAST, runs dependency vulnerability scanning
-- `run-readiness` - prints the human sign-off checklist; does not block the merge
+- `ship-gate` - CycloneDX SBOM, static checks, and `dotnet list package --vulnerable`
+- `run-readiness` - prints the human sign-off checklist
+
+`preview` runs on pull requests and applies nothing. `native-build` stays off unless `NATIVE_CI_ENABLED` is true. Neither is in `ci-result`.
 
 ### What the CI workflow does not automate
 
@@ -104,11 +108,11 @@ First governed commit: 30 to 60 minutes. Full CI wiring for a real stack: an aft
 
 1. Click **"Use this template"** on GitHub.
 2. Clone your new repo.
-3. **Enable branch protection on `main`** with required status checks `plan-gate` and `build-gate`. Without this, every gate is opt-in.
+3. **Enable branch protection on `main`** with the required status check `ci-result`, after that check has run once. Without this, every gate is opt-in. Do not change a ruleset that already protects the branch until `ci-result` is green on `main`.
 4. Read `.arkos/constitution.md`. Confirm or adjust the process rules.
 5. Edit `AGENTS.md` - replace placeholder stack, commands, and banned patterns.
 6. Edit `.arkos/arkos.yml` - set `project` name and `created` date (today, YYYY-MM-DD format).
-7. Edit `.github/workflows/arkos.yml` - replace placeholder build steps with your stack's commands.
+7. Edit `scripts/verify.sh` if your stack differs. The workflow calls that script. See `docs/ci-standard.md`.
 8. Write your first spec in `.arkos/specs/0001-<slug>.md`.
 9. Create a feature branch, commit with a spec reference (`SPEC-0001`), and open a PR.
 10. CI runs the plan gate and build gate on the PR. Merge when green.

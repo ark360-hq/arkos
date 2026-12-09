@@ -1,53 +1,50 @@
-#!/bin/bash
-# Checks committed/staged files for banned patterns.
+#!/usr/bin/env bash
+# Checks changed files for banned patterns.
 #
 # Behaviour:
-#   In CI (pull request): checks files changed vs the base branch.
-#   In CI (push to branch): checks files changed vs the previous commit.
-#   In CI (first commit, no HEAD~1): checks every tracked file.
-#   Locally: checks staged files only (pre-commit use).
+#   In CI (pull request): files changed against the base branch.
+#   In CI (push): files changed against the previous commit.
+#   Locally: the index, the work tree, and commits origin/main lacks.
 #
-# The bare-TODO check runs on application source files only.
+# The bare task-comment check runs on application source files only.
 # Files matching TODO_EXCLUDED_REGEX are skipped: documentation (.md), shell
-# scripts (.sh), and CI config (.yml/.yaml) all legitimately reference the word
-# "TODO" when describing or enforcing the pattern. Edit this regex for your stack.
-# The console.log and ': any' checks are JavaScript/TypeScript examples and
-# only run on source files matching SOURCE_EXTENSIONS_REGEX below. This avoids
-# false positives in markdown and YAML (e.g. prose containing "to: any user").
-# Replace or remove these checks for your stack before your first commit.
+# scripts (.sh), and CI config (.yml/.yaml).
+# The console.log and ': any' checks run only on SOURCE_EXTENSIONS_REGEX.
 #
-# To add a stack-specific pattern, copy a block inside the SOURCE_EXTENSIONS
-# guard below.
-
+# Does not read ./arkos (untracked nested clone) or ./copilot-worktrees.
+# Exit 0 pass, 1 a banned pattern was found, 2 the gate could not run.
 set -euo pipefail
 
-# Extensions excluded from the bare-TODO check. Edit for your stack.
+usage() {
+  cat <<'EOF'
+Usage: check-banned-patterns.sh [--help]
+
+Checks changed files for bare task comments, console.log, and ': any'.
+EOF
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  usage
+  exit 0
+fi
+if [[ $# -gt 0 ]]; then
+  echo "ERROR: unknown argument: $1" >&2
+  exit 2
+fi
+
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+
+ROOT="$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
+
+# Extensions excluded from the bare task-comment check.
 TODO_EXCLUDED_REGEX='\.(md|sh|yml|yaml)$'
 
-# Source file extensions for the stack-specific checks. Edit for your stack.
+# Source file extensions for the stack-specific checks.
 SOURCE_EXTENSIONS_REGEX='\.(js|jsx|ts|tsx|mjs|cjs)$'
 
 FAILED=false
-
-# Resolve the list of files to check depending on context.
-if [[ -n "${CI:-}" ]]; then
-  if [[ -n "${GITHUB_BASE_REF:-}" ]]; then
-    # Pull request: diff against the base branch.
-    git fetch origin "${GITHUB_BASE_REF}" --quiet 2>/dev/null || true
-    CHANGED_FILES=$(git diff --name-only --diff-filter=ACM "origin/${GITHUB_BASE_REF}...HEAD" 2>/dev/null || true)
-  else
-    # Push to branch: diff against the previous commit.
-    if git rev-parse HEAD~1 >/dev/null 2>&1; then
-      CHANGED_FILES=$(git diff --name-only --diff-filter=ACM HEAD~1 HEAD 2>/dev/null || true)
-    else
-      # First commit in the repo: check every tracked file.
-      CHANGED_FILES=$(git ls-tree -r HEAD --name-only 2>/dev/null || true)
-    fi
-  fi
-else
-  # Local: check staged files only.
-  CHANGED_FILES=$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null || true)
-fi
+CHANGED_FILES="$(gate_changed_files "$ROOT")"
 
 if [[ -z "$CHANGED_FILES" ]]; then
   echo "OK: No files to check."
@@ -55,45 +52,42 @@ if [[ -z "$CHANGED_FILES" ]]; then
 fi
 
 while IFS= read -r file; do
-  [[ -f "$file" ]] || continue
+  [[ -n "$file" ]] || continue
+  gate_is_excluded "$file" && continue
+  [[ -f "$ROOT/$file" ]] || continue
 
-  # Skip binary files.
-  if ! file "$file" 2>/dev/null | grep -q "text"; then
-    continue
-  fi
+  kind="$(file -b -- "$ROOT/$file" 2>/dev/null || true)"
+  case "$kind" in
+    *text*|*JSON*|*XML*|*script*|*empty*) ;;
+    *) continue ;;
+  esac
 
-  # Universal check: bare TODO without an issue reference.
+  # Universal check: a task comment without an issue reference.
   # Allowed format: TODO(#123): description
-  # Skipped for file types in TODO_EXCLUDED_REGEX (docs, shell scripts, CI config).
-  if ! echo "$file" | grep -qE "$TODO_EXCLUDED_REGEX"; then
-    if grep -nP "TODO(?!\(#[0-9]+\))" "$file" >/dev/null 2>&1; then
-      grep -nP "TODO(?!\(#[0-9]+\))" "$file"
+  if [[ ! "$file" =~ $TODO_EXCLUDED_REGEX ]]; then
+    bare="$(grep -nE 'TODO' "$ROOT/$file" | sed -E 's/TODO\(#[0-9]+\)//g' | grep -E 'TODO' || true)"
+    if [[ -n "$bare" ]]; then
+      printf '%s\n' "$bare"
       echo "ERROR: Bare TODO in $file. Use TODO(#<issue-number>) format."
       FAILED=true
     fi
   fi
 
-  # Stack-specific checks: only run on source files matching SOURCE_EXTENSIONS_REGEX.
-  if echo "$file" | grep -qE "$SOURCE_EXTENSIONS_REGEX"; then
-
-    # Example pattern: unstructured debug output (JavaScript/TypeScript).
-    # Replace with your stack's equivalent, or remove if not applicable.
-    if grep -n "console\.log" "$file" >/dev/null 2>&1; then
-      grep -n "console\.log" "$file"
+  if [[ "$file" =~ $SOURCE_EXTENSIONS_REGEX ]]; then
+    logs="$(grep -n 'console\.log' "$ROOT/$file" || true)"
+    if [[ -n "$logs" ]]; then
+      printf '%s\n' "$logs"
       echo "ERROR: console.log in $file. Use the project logger."
       FAILED=true
     fi
 
-    # Example pattern: untyped escape hatch (TypeScript).
-    # Replace with your stack's equivalent, or remove if not applicable.
-    if grep -nE "(^|[^a-zA-Z_]): any($|[^a-zA-Z_])" "$file" >/dev/null 2>&1; then
-      grep -nE "(^|[^a-zA-Z_]): any($|[^a-zA-Z_])" "$file"
+    anys="$(grep -nE '(^|[^a-zA-Z_]): any($|[^a-zA-Z_])' "$ROOT/$file" || true)"
+    if [[ -n "$anys" ]]; then
+      printf '%s\n' "$anys"
       echo "ERROR: ': any' type annotation in $file. Use a typed alternative."
       FAILED=true
     fi
-
   fi
-
 done <<< "$CHANGED_FILES"
 
 if [[ "$FAILED" == "true" ]]; then

@@ -72,7 +72,8 @@ forbid_file "modules/intelligence/bicep/search.bicep"
 forbid_file ".arkos/contracts/intelligence-gateway.openapi.yaml"
 forbid_file ".arkos/reference/btros-intelligence"
 
-if find "$ROOT/modules/intelligence" -name '*.bicep' | grep -q .; then
+bicep_hits="$(find "$ROOT/modules/intelligence" -name '*.bicep' -print || true)"
+if [[ -n "$bicep_hits" ]]; then
   fail "Bicep files exist under modules/intelligence"
 else
   ok "no Bicep under modules/intelligence"

@@ -1,0 +1,42 @@
+name: reusable-plan-gate
+
+# Stage 1. Callers pin a commit SHA. Do not call @main.
+# Same-repo callers may use ./.github/workflows/reusable-plan-gate.yml.
+on:
+  workflow_call:
+    inputs:
+      pr_title:
+        description: Pull request title. Empty on a push.
+        required: false
+        type: string
+        default: ""
+      commit:
+        description: Commit whose subject is read on a push.
+        required: false
+        type: string
+        default: HEAD
+
+permissions:
+  contents: read
+
+jobs:
+  plan-gate:
+    name: plan-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Check spec reference
+        env:
+          PR_TITLE: ${{ inputs.pr_title }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if [ -n "$PR_TITLE" ]; then
+            /bin/bash .arkos/scripts/check-spec-link.sh --title "$PR_TITLE"
+          else
+            /bin/bash .arkos/scripts/check-spec-link.sh --commit "${COMMIT:-HEAD}"
+          fi

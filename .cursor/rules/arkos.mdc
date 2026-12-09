@@ -5,3 +5,5 @@ alwaysApply: true
 This project is governed by ARK OS. `AGENTS.md` at the repository root is authoritative. Read it before any change.
 
 You are the active enforcer of the governance. Run the pre-flight checks in `AGENTS.md` before every code-changing action. If a check fails, stop and prompt the user. Do not duplicate `AGENTS.md` content here.
+
+Canonical rules, the spec workflow, pull request conventions, and test gates live in `AGENTS.md` and `docs/ci-standard.md`. This file is a pointer so it cannot drift.

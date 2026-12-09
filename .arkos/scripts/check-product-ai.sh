@@ -48,6 +48,7 @@ is_skipped_path() {
     .arkos/scripts/check-product-ai.sh) return 0 ;;
     .arkos/scripts/tests/check-product-ai/*) return 0 ;;
     .arkos/specs/*|.arkos/adr/*|.arkos/contracts/*|.arkos/threat-models/*|.arkos/prompts/*|.arkos/gates/*) return 0 ;;
+    arkos/*|*/arkos/*|copilot-worktrees/*|*/copilot-worktrees/*) return 0 ;;
   esac
   return 1
 }
@@ -188,7 +189,14 @@ scan_file() {
 
 load_allowlist
 
-mapfile -t FILES < <(find "$SCAN_ROOT" -type f \
+# bash 3.2 has no mapfile. Do not descend into the untracked nested clone or copilot worktrees.
+FILES=()
+while IFS= read -r file; do
+  [[ -n "$file" ]] || continue
+  FILES[${#FILES[@]}]="$file"
+done < <(find "$SCAN_ROOT" \
+  \( -path "$SCAN_ROOT/arkos" -o -path "$SCAN_ROOT/copilot-worktrees" \) -prune -o \
+  -type f \
   \( -name '*.cs' -o -name '*.fs' -o -name '*.vb' \
      -o -name '*.js' -o -name '*.jsx' -o -name '*.ts' -o -name '*.tsx' \
      -o -name '*.mjs' -o -name '*.cjs' -o -name '*.py' -o -name '*.go' \
@@ -200,7 +208,7 @@ mapfile -t FILES < <(find "$SCAN_ROOT" -type f \
   ! -path '*/node_modules/*' \
   ! -path '*/bin/*' \
   ! -path '*/obj/*' \
-  | sort)
+  -print | sort)
 
 for file in "${FILES[@]+"${FILES[@]}"}"; do
   scan_file "$file"

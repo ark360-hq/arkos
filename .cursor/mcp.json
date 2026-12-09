@@ -1,0 +1,18 @@
+{
+  "_comment": "EXAMPLE ONLY. Same server names as .mcp.json.example. Servers are disabled. Never commit a live secret. Placeholder env values are not credentials.",
+  "mcpServers": {
+    "example-memory": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-memory"],
+      "disabled": true
+    },
+    "example-github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "set-in-settings.local.json-or-env-not-in-git"
+      },
+      "disabled": true
+    }
+  }
+}
